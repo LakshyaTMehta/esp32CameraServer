@@ -1,0 +1,18 @@
+# AI-Thinker ESP32-CAM
+CONFIG_IDF_TARGET="esp32"
+CONFIG_ESPTOOLPY_FLASHMODE_DIO=y
+CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y
+CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_240=y
+
+# 4MB PSRAM on the module, needed for UXGA frame buffers
+CONFIG_SPIRAM=y
+
+# Flash and PSRAM at 80MHz (PSRAM 80M requires flash 80M on ESP32).
+# Doubles frame buffer bandwidth. If the board boot-loops, drop both back to 40M.
+CONFIG_ESPTOOLPY_FLASHFREQ_80M=y
+CONFIG_SPIRAM_SPEED_80M=y
+
+# This module's chip is rev v3.0. Targeting rev 3+ drops the PSRAM cache bug
+# workaround (memory barriers on every PSRAM access) needed only on rev 0/1.
+# Remove if you get a board with an older chip (boot log prints "Chip rev").
+CONFIG_ESP32_REV_MIN_3=y

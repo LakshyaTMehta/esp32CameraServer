@@ -1,0 +1,14 @@
+# Common to every board. Chip, flash and PSRAM settings go in boards/<name>/sdkconfig.defaults
+
+# OTA-capable layout for 4MB flash (boards can point at their own table)
+CONFIG_PARTITION_TABLE_CUSTOM=y
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"
+
+# A new firmware that crashes before reaching the network rolls back on reset
+CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=y
+
+CONFIG_FREERTOS_HZ=1000
+CONFIG_HTTPD_MAX_REQ_HDR_LEN=1024
+
+# /version reports this many hex chars of the ELF SHA256 (deploy.sh compares them)
+CONFIG_APP_RETRIEVE_LEN_ELF_SHA=16

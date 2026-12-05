@@ -1,0 +1,12 @@
+# Camera streaming tuning (app-specific, layered after the board config)
+
+# Camera capture on core 1, away from WiFi/lwIP on core 0
+CONFIG_CAMERA_CORE1=y
+
+# TCP send buffer: default 5.7KB is ~4 packets in flight; a UXGA frame is 100-200KB.
+# 32KB covers a WiFi round trip without starving internal RAM (camera DMA lives there too).
+CONFIG_LWIP_TCP_SND_BUF_DEFAULT=65534
+
+# Let WiFi batch more frames per transmit (AMPDU) and have buffers to do it
+CONFIG_ESP_WIFI_DYNAMIC_TX_BUFFER_NUM=64
+CONFIG_ESP_WIFI_TX_BA_WIN=32
