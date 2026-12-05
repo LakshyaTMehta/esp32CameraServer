@@ -1,18 +1,11 @@
 menu "WiFi station"
 
     config WIFI_SSID
-        string "Default WiFi SSID"
+        string "WiFi SSID"
         default "myssid"
-        help
-            Used when no credentials are saved in NVS, and as the fallback
-            when saved credentials don't connect within the timeout.
 
     config WIFI_PASSWORD
-        string "Default WiFi password"
+        string "WiFi password"
         default "mypassword"
-
-    config WIFI_FALLBACK_TIMEOUT_S
-        int "Seconds before falling back to the default network"
-        default 60
 
 endmenu
