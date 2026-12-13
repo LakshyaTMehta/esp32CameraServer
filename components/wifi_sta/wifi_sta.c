@@ -25,12 +25,31 @@ static void on_event(void *arg, esp_event_base_t base, int32_t id, void *data)
     }
 }
 
+// CONFIG_WIFI_STATIC_IP set: fixed address instead of DHCP (gateway doubles as DNS).
+// GOT_IP still fires on connect, so the wait below works the same either way.
+static void use_static_ip(esp_netif_t *netif)
+{
+#ifdef CONFIG_WIFI_STATIC_GATEWAY
+    esp_netif_ip_info_t ip = {0};
+    esp_netif_dns_info_t dns = {0};
+    ESP_ERROR_CHECK(esp_netif_str_to_ip4(CONFIG_WIFI_STATIC_IP, &ip.ip));
+    ESP_ERROR_CHECK(esp_netif_str_to_ip4(CONFIG_WIFI_STATIC_NETMASK, &ip.netmask));
+    ESP_ERROR_CHECK(esp_netif_str_to_ip4(CONFIG_WIFI_STATIC_GATEWAY, &ip.gw));
+    dns.ip.type = ESP_IPADDR_TYPE_V4;
+    dns.ip.u_addr.ip4 = ip.gw;
+    esp_netif_dhcpc_stop(netif);
+    ESP_ERROR_CHECK(esp_netif_set_ip_info(netif, &ip));
+    ESP_ERROR_CHECK(esp_netif_set_dns_info(netif, ESP_NETIF_DNS_MAIN, &dns));
+    ESP_LOGI(TAG, "static ip %s", CONFIG_WIFI_STATIC_IP);
+#endif
+}
+
 void wifi_connect(void)
 {
     events = xEventGroupCreate();
     ESP_ERROR_CHECK(esp_netif_init());
     ESP_ERROR_CHECK(esp_event_loop_create_default());
-    esp_netif_create_default_wifi_sta();
+    use_static_ip(esp_netif_create_default_wifi_sta());
 
     wifi_init_config_t init = WIFI_INIT_CONFIG_DEFAULT();
     ESP_ERROR_CHECK(esp_wifi_init(&init));

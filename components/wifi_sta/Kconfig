@@ -8,4 +8,20 @@ menu "WiFi station"
         string "WiFi password"
         default "mypassword"
 
+    config WIFI_STATIC_IP
+        string "Static IPv4 address (empty = DHCP)"
+        default ""
+        help
+            Fixed address for this device, e.g. 192.168.1.66. Leave empty to use DHCP.
+
+    config WIFI_STATIC_NETMASK
+        string "Static netmask"
+        default "255.255.255.0"
+        depends on WIFI_STATIC_IP != ""
+
+    config WIFI_STATIC_GATEWAY
+        string "Static gateway (also used as DNS)"
+        default "192.168.1.1"
+        depends on WIFI_STATIC_IP != ""
+
 endmenu
