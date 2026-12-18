@@ -1,0 +1,11 @@
+menu "HTTP"
+
+    config HTTP_API_KEY
+        string "API key required on every request (empty = no key)"
+        default ""
+        help
+            When set, every HTTP request must carry it as the X-Api-Key header or the
+            key=<...> query parameter; anything else gets 401. Keep it in the untracked
+            sdkconfig.defaults.local, never in a tracked file.
+
+endmenu

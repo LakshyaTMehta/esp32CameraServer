@@ -2,13 +2,16 @@
 #include "board.h"
 #include "esp_camera.h"
 #include "esp_log.h"
+#include "esp_heap_caps.h"
 #include "esp_psram.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include <inttypes.h>
 #include <stdio.h>
+#include <string.h>
 
 static const char *TAG = "camera";
+
 static volatile bool running;
 static volatile int active_streams;
 
@@ -35,32 +38,57 @@ static camera_config_t base_config(void)
         .pin_reset = RESET_GPIO_NUM,
         .xclk_freq_hz = 20000000,
         .pixel_format = PIXFORMAT_JPEG,
-        .frame_size = FRAMESIZE_UXGA,
-        .jpeg_quality = 12,
+        // VGA at quality 20 (~18KB frames, ~22fps), for realtime pose and gesture detection
+        // (hands need more pixels than poses); quality 12 (~26KB) filled the WiFi at ~12fps.
+        // QVGA ran ~45fps (the OV2640's fast CIF mode, ~7KB frames); SVGA at quality 10
+        // (36KB frames) filled the ESP32's WiFi at ~10fps with ~170ms of queue. Buffers are
+        // sized for it, and nothing can change it at runtime.
+        .frame_size = FRAMESIZE_VGA,
+        // lower = better quality, bigger frames
+        .jpeg_quality = 20,
         .fb_count = 1,
         .fb_location = CAMERA_FB_IN_PSRAM,
         .grab_mode = CAMERA_GRAB_WHEN_EMPTY,
     };
 }
 
+// What the last camera_init did, for GET /diag: the size it runs at, and why a
+// larger one failed (heap before trying, error).
+static char init_note[160];
+
+static esp_err_t try_init(camera_config_t *config)
+{
+    size_t internal = heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+    size_t dma = heap_caps_get_largest_free_block(MALLOC_CAP_DMA);
+    esp_err_t err = esp_camera_init(config);
+    snprintf(init_note + strlen(init_note), sizeof(init_note) - strlen(init_note),
+             "%sframesize %d: %s (internal %u, dma block %u)", init_note[0] ? "; " : "",
+             config->frame_size, esp_err_to_name(err), (unsigned)internal, (unsigned)dma);
+    return err;
+}
+
 esp_err_t camera_init(void)
 {
     camera_config_t config = base_config();
 
-    // With PSRAM: full UXGA buffers.
-    // Without: limit frame size so a frame fits in internal RAM.
+    // With PSRAM: several buffers there. Without: one buffer in internal RAM.
     if (esp_psram_is_initialized()) {
         // 3 buffers: one being sent, one finished, one filling, so a
         // finished frame is ready the moment the sender asks.
-        config.jpeg_quality = 12;
         config.fb_count = 3;
         config.grab_mode = CAMERA_GRAB_LATEST;
     } else {
-        config.frame_size = FRAMESIZE_SVGA;
         config.fb_location = CAMERA_FB_IN_DRAM;
     }
 
-    esp_err_t err = esp_camera_init(&config);
+    init_note[0] = 0;
+    esp_err_t err = try_init(&config);
+    if (err != ESP_OK && config.frame_size != FRAMESIZE_QVGA) {
+        // Still a camera rather than none (GET /diag says why)
+        esp_camera_deinit();
+        config.frame_size = FRAMESIZE_QVGA;
+        err = try_init(&config);
+    }
     if (err != ESP_OK) {
         ESP_LOGE(TAG, "init failed: 0x%x", err);
         return err;
@@ -112,4 +140,9 @@ void camera_stop(void)
     }
     esp_camera_deinit();
     ESP_LOGI(TAG, "stopped");
+}
+
+const char *camera_init_note(void)
+{
+    return init_note;
 }

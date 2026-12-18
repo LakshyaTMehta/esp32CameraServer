@@ -3,9 +3,16 @@
 # Camera capture on core 1, away from WiFi/lwIP on core 0
 CONFIG_CAMERA_CORE1=y
 
-# TCP send buffer: default 5.7KB is ~4 packets in flight; a UXGA frame is 100-200KB.
-# 32KB covers a WiFi round trip without starving internal RAM (camera DMA lives there too).
-CONFIG_LWIP_TCP_SND_BUF_DEFAULT=65534
+# TCP send buffer: under one VGA frame (8 x MSS 1440). Everything in it waits its turn on
+# the air, so it is the stream's worst queue: 64KB was ~170ms of old frames at SVGA. When it
+# is full the sender blocks and then takes the newest frame, instead of queueing stale ones.
+CONFIG_LWIP_TCP_SND_BUF_DEFAULT=11520
+
+# Speed over debuggability: -O2, lwIP's hot paths in IRAM, and its task on core 0 with
+# WiFi (the camera has core 1)
+CONFIG_COMPILER_OPTIMIZATION_PERF=y
+CONFIG_LWIP_IRAM_OPTIMIZATION=y
+CONFIG_LWIP_TCPIP_TASK_AFFINITY_CPU0=y
 
 # Let WiFi batch more frames per transmit (AMPDU) and have buffers to do it
 CONFIG_ESP_WIFI_DYNAMIC_TX_BUFFER_NUM=64

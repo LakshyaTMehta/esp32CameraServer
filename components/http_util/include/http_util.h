@@ -16,3 +16,8 @@ void http_cors(httpd_req_t *req);
 
 // Empty 200 with CORS, or a 500 if `res` is non-zero.
 esp_err_t http_send_result(httpd_req_t *req, int res);
+
+// True if the request carries CONFIG_HTTP_API_KEY (X-Api-Key header or key= query), or no
+// key is configured. Otherwise it has already sent 401 and returns false:
+//     if (!http_authorized(req)) return ESP_OK;
+bool http_authorized(httpd_req_t *req);

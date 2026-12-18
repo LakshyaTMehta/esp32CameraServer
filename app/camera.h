@@ -16,3 +16,6 @@ bool camera_running(void);
 // The stream loop brackets itself with these so camera_stop() can wait for it.
 void camera_stream_begin(void);
 void camera_stream_end(void);
+
+// What the last camera_init did (sizes tried, results, heap), for GET /diag.
+const char *camera_init_note(void);

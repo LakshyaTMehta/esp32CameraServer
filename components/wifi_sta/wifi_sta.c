@@ -61,6 +61,12 @@ void wifi_connect(void)
     wifi_config_t cfg = {0};
     strlcpy((char *)cfg.sta.ssid, CONFIG_WIFI_SSID, sizeof(cfg.sta.ssid));
     strlcpy((char *)cfg.sta.password, CONFIG_WIFI_PASSWORD, sizeof(cfg.sta.password));
+    // With a password, only WPA2 or better: an open or WEP network that copies the SSID
+    // is not joined. PMF when the router offers it.
+    if (CONFIG_WIFI_PASSWORD[0]) {
+        cfg.sta.threshold.authmode = WIFI_AUTH_WPA2_PSK;
+    }
+    cfg.sta.pmf_cfg.capable = true;
 
     ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_STA));
     ESP_ERROR_CHECK(esp_wifi_set_config(WIFI_IF_STA, &cfg));

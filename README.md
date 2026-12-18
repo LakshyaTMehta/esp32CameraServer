@@ -1,6 +1,9 @@
 # esp32CameraServer
 
-ESP-IDF (no Arduino) camera web server. UI on `http://<ip>/`, MJPEG stream on `http://<ip>:81/stream`.
+ESP-IDF (no Arduino) camera, fixed at VGA (640x480) for realtime pose and gesture detection. Its only endpoint is the MJPEG stream on
+`http://<ip>:81/stream`; port 80 has OTA (`/version`, `/update`) for `scripts/deploy.sh` and `/diag`. Every request needs the API key
+(`X-Api-Key` header or `?key=`) when `CONFIG_HTTP_API_KEY` is set (in `sdkconfig.defaults.local`); the
+home setup gives it only to the camera hub on tc.
 
 ## Layout (reusable for any ESP32 project)
 
@@ -31,6 +34,13 @@ Config layers, later wins: `sdkconfig.defaults` -> `boards/<BOARD>/sdkconfig.def
 
 ## Streaming performance
 
-`/status` includes `stream_fps` and `stream_kbps` while a stream is open (also logged every 2s on serial,
-with free internal heap). Biggest levers at runtime: JPEG `quality` (higher number = smaller frames = more fps over WiFi)
-and signal strength. The OV2640 sensor itself tops out around 12 fps at UXGA with a 20MHz XCLK.
+`stream_fps` and `stream_kbps` are logged every 2s on serial while a stream is open, and `GET /diag`
+(port 80, API key) gives them without a serial cable, with the last reset reason, the frame size
+camera init ended up at, and free memory. The WiFi link carries ~300-450KB/s, so frame size decides
+both rate and delay: SVGA at quality 10 (36KB frames) filled it at ~10 fps with ~170ms of queue;
+QVGA (~7KB, the OV2640's fast CIF mode) gives ~45 fps; VGA at quality 20 (~18KB) gives ~22 fps
+(19-25; the sensor tops out at ~25 in its SVGA mode), VGA at quality 12 (~26KB) only ~12. The TCP
+send buffer is kept small (`app/sdkconfig.defaults`) so a slow link drops frames instead of queueing
+old ones. A client that takes nothing for 3s is dropped: the stream server has one task, and a stuck
+client once blocked every other one for 13 hours. Resolution is fixed in `app/camera.c` (if it fails
+to start, it falls back to QVGA and `/diag` says why).

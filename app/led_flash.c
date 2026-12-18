@@ -4,7 +4,9 @@
 #include "esp_log.h"
 
 static const char *TAG = "led";
-static int intensity = 0;
+// Brightness while streaming (0..255). The example firmware set it with a slider on its web page;
+// that page is gone, so it is fixed here: dim, since at full power the LED is a floodlight.
+static int intensity = 8;
 static bool lit = false;
 
 // Timer 0 / channel 0 are taken by the camera XCLK.

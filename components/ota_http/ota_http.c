@@ -14,6 +14,9 @@ static ota_prepare_fn prepare_hook;
 // GET /version -> {"version":"...","elf_sha256":"<first 16 hex>"}
 static esp_err_t version_handler(httpd_req_t *req)
 {
+    if (!http_authorized(req)) {
+        return ESP_OK;
+    }
     const esp_app_desc_t *app = esp_app_get_description();
     char sha[17];
     esp_app_get_elf_sha256(sha, sizeof(sha));
@@ -44,6 +47,9 @@ static esp_err_t fail(httpd_req_t *req, httpd_err_code_t code, const char *msg)
 // POST /update with the raw app .bin as the body
 static esp_err_t update_handler(httpd_req_t *req)
 {
+    if (!http_authorized(req)) {
+        return ESP_OK;  // before the prepare hook: nothing is stopped for a refused request
+    }
     const esp_partition_t *target = esp_ota_get_next_update_partition(NULL);
     if (prepare_hook) {
         prepare_hook();
@@ -58,11 +64,18 @@ static esp_err_t update_handler(httpd_req_t *req)
 
     static char buf[4096];
     size_t remaining = req->content_len;
+    int timeouts = 0;  // in a row, each one recv_wait_timeout (5s by default)
     while (remaining > 0) {
         int n = httpd_req_recv(req, buf, remaining < sizeof(buf) ? remaining : sizeof(buf));
         if (n == HTTPD_SOCK_ERR_TIMEOUT) {
+            // A sender that stopped would hold the server (and the stopped app) forever
+            if (++timeouts >= 3) {
+                esp_ota_abort(ota);
+                return fail(req, HTTPD_408_REQ_TIMEOUT, "upload stalled");
+            }
             continue;
         }
+        timeouts = 0;
         if (n <= 0 || esp_ota_write(ota, buf, n) != ESP_OK) {
             esp_ota_abort(ota);
             return fail(req, HTTPD_500_INTERNAL_SERVER_ERROR, "ota write failed");
@@ -95,4 +108,11 @@ void ota_http_register(httpd_handle_t server, ota_prepare_fn prepare)
 void ota_mark_valid(void)
 {
     esp_ota_mark_app_valid_cancel_rollback();
+}
+
+bool ota_pending_verify(void)
+{
+    esp_ota_img_states_t state;
+    return esp_ota_get_state_partition(esp_ota_get_running_partition(), &state) == ESP_OK &&
+           state == ESP_OTA_IMG_PENDING_VERIFY;
 }
